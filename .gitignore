@@ -1,0 +1,23 @@
+# env
+.env
+.env.local
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# uv
+.python-version
+
+# data (not committed)
+data/chroma_db/
+
+# OS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/

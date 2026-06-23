@@ -2,7 +2,7 @@
 
 > 面向研究员的本地化中文文档问答工具。上传 PDF/TXT/MD/DOCX,自动建索引,自然语言提问,答案带文档名 + 段落引用。
 
-![demo screenshot](docs/screenshot.png)
+<!-- ![demo screenshot](docs/screenshot.png) -->
 
 ## 特点
 

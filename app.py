@@ -1,0 +1,103 @@
+"""doc-qa-tool Streamlit 主入口(同步版,Day 2)。
+
+Day 3 加流式输出 + 删除 + 重建索引。
+"""
+from __future__ import annotations
+
+import os
+import tempfile
+from pathlib import Path
+
+import streamlit as st
+from dotenv import load_dotenv
+from werkzeug.utils import secure_filename
+
+from core.indexer import Indexer
+from core.loader import SUPPORTED_EXTENSIONS, load_document
+from core.qa import QAEngine
+
+load_dotenv()
+
+PERSIST_DIR = Path(__file__).parent / "data" / "chroma_db"
+EXAMPLES_DIR = Path(__file__).parent / "data" / "examples"
+DEVICE = os.getenv("EMBED_DEVICE", "mps")
+
+
+@st.cache_resource
+def get_indexer() -> Indexer:
+    return Indexer(persist_dir=PERSIST_DIR, device=DEVICE)
+
+
+@st.cache_resource
+def get_qa(_indexer: Indexer) -> QAEngine:
+    return QAEngine(retriever=_indexer.get_retriever(k=3))
+
+
+def render_sidebar(indexer: Indexer) -> None:
+    st.sidebar.header("文档库")
+
+    uploaded = st.sidebar.file_uploader(
+        "上传文档",
+        type=[ext.lstrip(".") for ext in SUPPORTED_EXTENSIONS],
+        accept_multiple_files=False,
+    )
+    if uploaded is not None:
+        _handle_upload(uploaded, indexer)
+
+    st.sidebar.divider()
+    docs = indexer.list_docs()
+    if not docs:
+        st.sidebar.info("当前未索引任何文档,请上传或查看 data/examples/。")
+    else:
+        st.sidebar.write("已索引文档:")
+        for name, count in docs.items():
+            st.sidebar.write(f"▸ {name}({count} chunk)")
+
+    st.sidebar.divider()
+    st.sidebar.write(f"状态: {len(docs)} 份文档 / {indexer.total_chunks()} 个 chunk")
+
+
+def _handle_upload(uploaded, indexer: Indexer) -> None:
+    safe_name = secure_filename(uploaded.name)
+    with tempfile.NamedTemporaryFile(
+        suffix=Path(safe_name).suffix, delete=False
+    ) as tmp:
+        tmp.write(uploaded.getbuffer())
+        tmp_path = Path(tmp.name)
+    try:
+        docs = load_document(tmp_path)
+        for d in docs:
+            d.metadata["doc_name"] = safe_name
+        added = indexer.add_documents(docs)
+        st.sidebar.success(f"已入库 {safe_name}:{added} 个 chunk")
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+def render_main(qa: QAEngine) -> None:
+    st.title("doc-qa-tool · 本地化中文文档问答工具")
+
+    question = st.text_input("提问", placeholder="例如:RAG 是什么?")
+    if st.button("提问", type="primary") and question.strip():
+        with st.spinner("思考中..."):
+            result = qa.answer(question)
+        st.subheader("答案")
+        st.write(result["answer"])
+
+        if result["sources"]:
+            st.subheader("引用来源")
+            for i, s in enumerate(result["sources"], 1):
+                with st.expander(f"{i}. {s['doc_name']} · 第 {s['chunk_idx']} 段"):
+                    st.text(s["snippet"])
+
+
+def main() -> None:
+    st.set_page_config(page_title="doc-qa-tool", layout="wide")
+    indexer = get_indexer()
+    qa = get_qa(indexer)
+    render_sidebar(indexer)
+    render_main(qa)
+
+
+if __name__ == "__main__":
+    main()

@@ -68,7 +68,12 @@ docker logs -f doc-qa
    -e HTTPS_PROXY=http://your.proxy:port
    ```
 
-3. **bge 模型已预装在镜像里**(见 Dockerfile),无需联网。
+3. **bge 模型预装(看构建机网络情况)**:
+   - 构建机有外网且 HuggingFace 通畅 → 镜像内已预下载,内网首次启动无网络需求。
+   - 构建日志出现 `bge pre-download skipped` → 模型未进镜像。内网启动前需:
+     - **方式 A**:在有网机器拉镜像后启动一次让它下载,`docker commit` 成新镜像再分发。
+     - **方式 B**:外网机器导出 `~/.cache/huggingface/hub/models--BAAI--bge-small-zh-v1.5/`,
+       改 Dockerfile 加一行 `COPY ./bge-cache /root/.cache/huggingface/hub/models--BAAI--bge-small-zh-v1.5/` 重新构建。
 
 ## 切换 LLM
 

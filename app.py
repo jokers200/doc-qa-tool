@@ -42,7 +42,10 @@ def render_sidebar(indexer: Indexer) -> None:
         accept_multiple_files=False,
     )
     if uploaded is not None:
-        _handle_upload(uploaded, indexer)
+        last_id = st.session_state.get("last_uploaded_id")
+        if uploaded.file_id != last_id:
+            _handle_upload(uploaded, indexer)
+            st.session_state["last_uploaded_id"] = uploaded.file_id
 
     st.sidebar.divider()
     docs = indexer.list_docs()

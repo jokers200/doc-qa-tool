@@ -53,3 +53,13 @@ def test_no_sources_when_retriever_empty(tmp_path, fake_llm):
     qa = QAEngine(retriever=empty_idx.get_retriever(k=3), llm=fake_llm)
     result = qa.answer("anything")
     assert result["sources"] == []
+
+
+def test_answer_stream_yields_strings(populated_indexer, fake_llm):
+    qa = QAEngine(retriever=populated_indexer.get_retriever(k=2), llm=fake_llm)
+    stream, sources = qa.answer_stream("RAG 是什么")
+    chunks = list(stream)
+    assert len(chunks) >= 1
+    assert "".join(chunks) == "RAG 是检索增强生成。"
+    assert len(sources) >= 1
+    assert "doc_name" in sources[0]

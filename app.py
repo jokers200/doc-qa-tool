@@ -82,14 +82,15 @@ def render_main(qa: QAEngine) -> None:
 
     question = st.text_input("提问", placeholder="例如:RAG 是什么?")
     if st.button("提问", type="primary") and question.strip():
-        with st.spinner("思考中..."):
-            result = qa.answer(question)
-        st.subheader("答案")
-        st.write(result["answer"])
+        with st.spinner("检索中..."):
+            stream, sources = qa.answer_stream(question)
 
-        if result["sources"]:
+        st.subheader("答案")
+        st.write_stream(stream)
+
+        if sources:
             st.subheader("引用来源")
-            for i, s in enumerate(result["sources"], 1):
+            for i, s in enumerate(sources, 1):
                 with st.expander(f"{i}. {s['doc_name']} · 第 {s['chunk_idx']} 段"):
                     st.text(s["snippet"])
 

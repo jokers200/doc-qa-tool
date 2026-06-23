@@ -75,3 +75,15 @@ class QAEngine:
             {"context": _format_context(docs), "question": question}
         )
         return {"answer": answer_text, "sources": sources}
+
+    def answer_stream(self, question: str):
+        """流式版本。先同步拿 sources,再返回 LCEL stream generator + sources。"""
+        from typing import Iterator
+
+        docs: list[Document] = self._retriever.invoke(question)
+        sources = [_format_source(d) for d in docs]
+        chain: Runnable = self._prompt | self._llm | StrOutputParser()
+        stream: Iterator[str] = chain.stream(
+            {"context": _format_context(docs), "question": question}
+        )
+        return stream, sources

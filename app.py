@@ -54,8 +54,16 @@ def render_sidebar(indexer: Indexer) -> None:
     else:
         st.sidebar.write("已索引文档:")
         for name, count in docs.items():
-            st.sidebar.write(f"▸ {name}({count} chunk)")
+            col1, col2 = st.sidebar.columns([3, 1])
+            col1.write(f"▸ {name}({count})")
+            if col2.button("删除", key=f"del_{name}"):
+                deleted = indexer.delete_by_doc_name(name)
+                st.sidebar.success(f"已删除 {name}({deleted} chunk)")
+                st.rerun()
 
+    st.sidebar.divider()
+    if st.sidebar.button("🔄 重建索引(清空所有)"):
+        _rebuild_index(indexer)
     st.sidebar.divider()
     st.sidebar.write(f"状态: {len(docs)} 份文档 / {indexer.total_chunks()} 个 chunk")
 
@@ -75,6 +83,24 @@ def _handle_upload(uploaded, indexer: Indexer) -> None:
         st.sidebar.success(f"已入库 {safe_name}:{added} 个 chunk")
     finally:
         tmp_path.unlink(missing_ok=True)
+
+
+def _rebuild_index(indexer: Indexer) -> None:
+    """清空 Chroma 目录,重新从 examples/ 建库。"""
+    # 1. 清空向量库
+    for name in list(indexer.list_docs().keys()):
+        indexer.delete_by_doc_name(name)
+    # 2. 重新加载 examples
+    if EXAMPLES_DIR.exists():
+        count = 0
+        for ex in sorted(EXAMPLES_DIR.iterdir()):
+            if ex.is_file() and ex.suffix.lower() in SUPPORTED_EXTENSIONS:
+                docs = load_document(ex)
+                count += indexer.add_documents(docs)
+        st.sidebar.success(f"重建完成:{count} 个 chunk")
+    else:
+        st.sidebar.info("examples/ 不存在,已清空")
+    st.rerun()
 
 
 def render_main(qa: QAEngine) -> None:

@@ -62,9 +62,9 @@ def render_sidebar(indexer: Indexer) -> None:
                 st.rerun()
 
     st.sidebar.divider()
-    if st.sidebar.button("🔄 重建索引(清空所有)"):
+    if st.sidebar.button("🔄 重建索引(清空所有)", key="rebuild_index"):
         _rebuild_index(indexer)
-    st.sidebar.divider()
+
     st.sidebar.write(f"状态: {len(docs)} 份文档 / {indexer.total_chunks()} 个 chunk")
 
 

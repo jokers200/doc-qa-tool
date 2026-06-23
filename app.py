@@ -25,7 +25,14 @@ DEVICE = os.getenv("EMBED_DEVICE", "mps")
 
 @st.cache_resource
 def get_indexer() -> Indexer:
-    return Indexer(persist_dir=PERSIST_DIR, device=DEVICE)
+    idx = Indexer(persist_dir=PERSIST_DIR, device=DEVICE)
+    # 首次启动:空库 + examples 有内容 → 自动建库
+    if idx.total_chunks() == 0 and EXAMPLES_DIR.exists():
+        for ex in sorted(EXAMPLES_DIR.iterdir()):
+            if ex.is_file() and ex.suffix.lower() in SUPPORTED_EXTENSIONS:
+                docs = load_document(ex)
+                idx.add_documents(docs)
+    return idx
 
 
 @st.cache_resource

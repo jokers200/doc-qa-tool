@@ -27,6 +27,7 @@ def load_document(path: str | Path) -> list[Document]:
     """
     path = Path(path)
     ext = path.suffix.lower()
+    # Check extension first (fail-fast on format validation before disk I/O)
     if ext not in SUPPORTED_EXTENSIONS:
         raise ValueError(f"不支持的文件格式: {ext}。支持: {SUPPORTED_EXTENSIONS}")
 

@@ -17,6 +17,9 @@ COPY requirements.txt .
 RUN grep -vE "^(nvidia-|torch==)" requirements.txt > requirements-docker.txt && \
     pip install --no-cache-dir -r requirements-docker.txt
 
+# 默认 CPU 推理(容器无 GPU);提前 set 让 bge 预下载与 runtime 一致
+ENV EMBED_DEVICE=cpu
+
 # 预下载 bge embedding 模型(避免首次启动慢);网络超时时跳过,首次运行时再下载
 RUN python - <<'EOF' || true
 try:
@@ -32,8 +35,6 @@ COPY app.py ./
 COPY core/ ./core/
 COPY data/examples/ ./data/examples/
 COPY .streamlit/ ./.streamlit/
-
-ENV EMBED_DEVICE=cpu
 
 EXPOSE 8501
 

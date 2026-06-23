@@ -77,9 +77,18 @@ def render_sidebar(indexer: Indexer) -> None:
 
 def _handle_upload(uploaded, indexer: Indexer) -> None:
     safe_name = secure_filename(uploaded.name)
-    with tempfile.NamedTemporaryFile(
-        suffix=Path(safe_name).suffix, delete=False
-    ) as tmp:
+    if not safe_name:
+        st.sidebar.error("文件名无效")
+        return
+
+    ext = Path(safe_name).suffix.lower()
+    if ext not in SUPPORTED_EXTENSIONS:
+        st.sidebar.error(
+            f"不支持的格式: {ext}。仅支持 {sorted(SUPPORTED_EXTENSIONS)}"
+        )
+        return
+
+    with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
         tmp.write(uploaded.getbuffer())
         tmp_path = Path(tmp.name)
     try:
@@ -88,6 +97,8 @@ def _handle_upload(uploaded, indexer: Indexer) -> None:
             d.metadata["doc_name"] = safe_name
         added = indexer.add_documents(docs)
         st.sidebar.success(f"已入库 {safe_name}:{added} 个 chunk")
+    except Exception as exc:
+        st.sidebar.error(f"解析或入库失败: {exc}")
     finally:
         tmp_path.unlink(missing_ok=True)
 
@@ -115,25 +126,33 @@ def render_main(qa: QAEngine) -> None:
 
     question = st.text_input("提问", placeholder="例如:RAG 是什么?")
     if st.button("提问", type="primary") and question.strip():
-        with st.spinner("检索中..."):
-            stream, sources = qa.answer_stream(question)
+        try:
+            with st.spinner("检索中..."):
+                stream, sources = qa.answer_stream(question)
 
-        st.subheader("答案")
-        st.write_stream(stream)
+            st.subheader("答案")
+            st.write_stream(stream)
 
-        if sources:
-            st.subheader("引用来源")
-            for i, s in enumerate(sources, 1):
-                with st.expander(f"{i}. {s['doc_name']} · 第 {s['chunk_idx']} 段"):
-                    st.text(s["snippet"])
+            if sources:
+                st.subheader("引用来源")
+                for i, s in enumerate(sources, 1):
+                    with st.expander(f"{i}. {s['doc_name']} · 第 {s['chunk_idx']} 段"):
+                        st.text(s["snippet"])
+            else:
+                st.info("未检索到相关文档片段。")
+        except Exception as exc:
+            st.error(f"问答失败: {exc}。请检查 .env 中的 ZHIPUAI_API_KEY 或网络。")
 
 
 def main() -> None:
     st.set_page_config(page_title="doc-qa-tool", layout="wide")
-    indexer = get_indexer()
-    qa = get_qa(indexer)
-    render_sidebar(indexer)
-    render_main(qa)
+    try:
+        indexer = get_indexer()
+        qa = get_qa(indexer)
+        render_sidebar(indexer)
+        render_main(qa)
+    except Exception as exc:
+        st.error(f"启动失败: {exc}。请检查依赖与 .env。")
 
 
 if __name__ == "__main__":
